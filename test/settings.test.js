@@ -192,6 +192,35 @@ test('the service stops its loops, feeds and server cleanly', async t => {
   assert.strictEqual(server.listening, false);
 });
 
+test('a tick waiting to be applied, or arriving late, does nothing once the service has stopped', async t => {
+  const { svc } = makeService(t);
+  let onTicks;
+  let subscribes = 0;
+  svc.upstox.isConnected = () => true;
+  svc.upstox.stopWebSocket = () => {};
+  svc.upstox.startWebSocket = async (_syms, cb) => {
+    subscribes += 1;
+    onTicks = cb;
+    return true;
+  };
+  svc.state.stocksBySymbol.set('RELIANCE', { symbol: 'RELIANCE', ltp: 100, prev: 99 });
+  const sent = [];
+  svc.broadcast = event => sent.push(event);
+  await svc.ensureUpstoxWebSocket();
+  onTicks({ RELIANCE: { ltp: 101, prev: 99 } });
+  assert.ok(svc.upstoxTickTimer, 'the tick waits 0.9 s to be applied');
+
+  svc.stop();
+  assert.strictEqual(svc.upstoxTickTimer, null);
+  onTicks({ RELIANCE: { ltp: 102, prev: 99 } });
+  assert.strictEqual(svc.upstoxTickTimer, null, 'a late tick starts no timer');
+  assert.strictEqual(await svc.ensureUpstoxWebSocket(), false);
+  assert.strictEqual(subscribes, 1, 'a poll still running cannot reopen the feed');
+  assert.deepStrictEqual(sent, []);
+  // that poll can still read and write: the database is closed last, by src/index.js
+  assert.doesNotThrow(() => svc.getPublicState());
+});
+
 // ---- the Settings page script, run against a minimal fake page ----
 
 function runSettingsPage(state, routes = {}) {

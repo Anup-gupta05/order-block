@@ -1332,6 +1332,7 @@ class TredyeFlowService {
   }
 
   async ensureUpstoxWebSocket(symbols) {
+    if (this.stopped) return false; // a poll still running at shutdown must not reopen the feed
     const broker = this.getBrokerClient();
     const tags = this._brokerSourceTags();
     if (!broker.isConnected()) return false;
@@ -1339,6 +1340,7 @@ class TredyeFlowService {
     if (syms.length === 0) return false;
 
     return broker.startWebSocket(syms, (ticks, marketStatus, extra) => {
+      if (this.stopped) return;
       if (extra?.futures) this.pendingFutTicks = true;
       const now = Date.now();
       for (const [sym, q] of Object.entries(ticks)) this.livePaths.tick(sym, q?.ltp, now, q?.volume);
@@ -1643,9 +1645,13 @@ class TredyeFlowService {
   /**
    * Shut down cleanly (SIGTERM from a launchd restart, Ctrl-C): close the broker feeds with a
    * proper WebSocket close so the broker frees the connection at once instead of holding it as
-   * a dropped one, then stop the loops, the server and the database.
+   * a dropped one, then stop the loops and the server. The database stays open: a poll already
+   * running may still write to it, so the caller closes it last, right before exiting.
    */
   stop() {
+    this.stopped = true;
+    clearTimeout(this.upstoxTickTimer);
+    this.upstoxTickTimer = null;
     clearInterval(this.pollTimer);
     this.pollTimer = null;
     try {
@@ -1656,9 +1662,6 @@ class TredyeFlowService {
     } catch {}
     this.server?.close();
     this.server?.closeAllConnections?.();
-    try {
-      this.store.close();
-    } catch {}
   }
 }
 

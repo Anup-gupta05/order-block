@@ -31,7 +31,13 @@ if (require.main === module) {
       } catch (err) {
         console.error('Error during shutdown:', err.message);
       }
-      setTimeout(() => process.exit(0), 1000);
+      setTimeout(() => {
+        // last, with nothing able to run after it: a late tick or poll would crash on a closed database
+        try {
+          service.store.close();
+        } catch {}
+        process.exit(0);
+      }, 1000);
     });
   }
 }
