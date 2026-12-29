@@ -190,6 +190,7 @@
   const api = {
     NSE_HOLIDAYS,
     getISTParts,
+    isTradingISTDay,
     getMarketStatus,
     formatISTTime,
     formatCountdown,

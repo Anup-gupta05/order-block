@@ -30,6 +30,7 @@ const { createSampleDataset } = require('../../data/sample-fixture');
 // name + sector of each F&O stock, for a stock list built from the broker (which has neither)
 const FNO_STOCKS = require('../market/fno-sectors.json');
 const { printDryRunSummary } = require('./dry-run-printer');
+const { KeepAwake } = require('./keep-awake');
 
 // NSE cash-market stocks (no futures) added to the list by the extraSymbols rule. Each one costs a
 // 1-minute history request per tape refresh, paced through the broker (Zerodha's MCP is the tight
@@ -1720,6 +1721,10 @@ class TredyeFlowService {
     });
 
     console.log(`🚀 Tredye Flow Alerts running at ${this.dashboardUrl}`);
+    if (!this.demoMode) {
+      this.keepAwake = new KeepAwake();
+      this.keepAwake.start();
+    }
 
     await this.runPollCycle();
     this.startPollLoop();
@@ -1733,6 +1738,7 @@ class TredyeFlowService {
    */
   stop() {
     this.stopped = true;
+    this.keepAwake?.stop();
     clearTimeout(this.upstoxTickTimer);
     this.upstoxTickTimer = null;
     clearInterval(this.pollTimer);
