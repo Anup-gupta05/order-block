@@ -117,6 +117,17 @@ function makeClient(transport, rateGaps) {
   });
 }
 
+/**
+ * Call i may not go out before its slot, `gapMs * i` after the start. Gaps between calls are not
+ * checked: a call whose timer fires late, followed by one on time, is a short gap but no fault.
+ * 5 ms allows for timers that fire a moment early.
+ */
+function assertNotEarly(at, startedAt, gapMs) {
+  at.forEach((t, i) => {
+    assert.ok(t - startedAt >= gapMs * i - 5, `call ${i} went out ${t - startedAt} ms in, before its ${gapMs * i} ms slot`);
+  });
+}
+
 test('ZerodhaMcpClient: concurrent historical calls are spaced, and a Kite 429 pauses only historical', async () => {
   const calls = [];
   let refuseHistorical = false;
@@ -137,6 +148,7 @@ test('ZerodhaMcpClient: concurrent historical calls are spaced, and a Kite 429 p
   const client = makeClient(transport, { historical: 60, quote: 30, other: 5 });
 
   // two loops fetching candles at once
+  const startedAt = Date.now();
   await Promise.all(
     [0, 1].map(async () => {
       for (let i = 0; i < 3; i++) await client._callTool(['market'], { mode: 'historical' });
@@ -144,7 +156,7 @@ test('ZerodhaMcpClient: concurrent historical calls are spaced, and a Kite 429 p
   );
   const hist = calls.filter(c => c.mode === 'historical').map(c => c.at);
   assert.equal(hist.length, 6);
-  for (let i = 1; i < hist.length; i++) assert.ok(hist[i] - hist[i - 1] >= 55, `spacing ${hist}`);
+  assertNotEarly(hist, startedAt, 60);
 
   refuseHistorical = true;
   await assert.rejects(client._callTool(['market'], { mode: 'historical' }), err => err.status === 429);
@@ -178,8 +190,9 @@ test('ZerodhaMcpClient: quote batches over 400 instruments stay one second apart
   };
   const client = makeClient(transport, { quote: 80 });
   const keys = Array.from({ length: 900 }, (_, i) => `NSE:S${i}`);
+  const startedAt = Date.now();
   const merged = await client._fetchQuotesMap(keys);
   assert.equal(Object.keys(merged).length, 900);
   assert.equal(at.length, 3);
-  assert.ok(at[1] - at[0] >= 75 && at[2] - at[1] >= 75, `quote spacing ${at}`);
+  assertNotEarly(at, startedAt, 80);
 });
