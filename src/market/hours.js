@@ -4,7 +4,8 @@
   const IST_TIMEZONE = 'Asia/Kolkata';
   const IST_OFFSET_MS = 330 * 60 * 1000;
 
-  // NSE Market Holidays (2026 list; extend as needed)
+  // NSE weekday trading holidays, 2026 and 2027. Add each new year from NSE's circular (published in
+  // December): without it, every weekday holiday counts as a trading day.
   const NSE_HOLIDAYS = new Set([
     '2026-01-26', // Republic Day
     '2026-03-03', // Holi
@@ -13,7 +14,7 @@
     '2026-04-03', // Good Friday
     '2026-04-14', // Dr. Baba Saheb Ambedkar Jayanti
     '2026-05-01', // Maharashtra Day
-    '2026-05-27', // Bakri Id
+    '2026-05-28', // Bakri Id
     '2026-06-26', // Muharram
     '2026-09-14', // Ganesh Chaturthi
     '2026-10-02', // Mahatma Gandhi Jayanti
@@ -21,6 +22,17 @@
     '2026-11-10', // Diwali-Balipratipada
     '2026-11-24', // Gurunanak Jayanti
     '2026-12-25', // Christmas
+    // 2027: circulars NSE/CMTR/78111 (cash) and NSE/FAOP/78112 (F&O)
+    '2027-01-26', // Republic Day
+    '2027-03-10', // Id-Ul-Fitr
+    '2027-03-22', // Holi
+    '2027-03-26', // Good Friday
+    '2027-04-14', // Dr. Baba Saheb Ambedkar Jayanti
+    '2027-04-15', // Shri Ram Navami
+    '2027-04-19', // Shri Mahavir Jayanti
+    '2027-05-17', // Bakri Id
+    '2027-06-16', // Muharram
+    '2027-10-29', // Diwali Laxmi Pujan (Muhurat session only, timings not yet announced)
   ]);
 
   const istFormatter = new Intl.DateTimeFormat('en-CA', {

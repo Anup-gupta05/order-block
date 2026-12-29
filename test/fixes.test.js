@@ -438,3 +438,23 @@ test('fix5: service creates outcomes only for live data and exposes /api/edge-re
     svc.store.close();
   }
 });
+
+test('NSE holidays: 2027 matches the exchange circular, and every listed date is a weekday', () => {
+  const { NSE_HOLIDAYS, getMarketStatus } = require('../src/market/hours');
+  // NSE/CMTR/78111 and NSE/FAOP/78112
+  assert.deepStrictEqual(
+    [...NSE_HOLIDAYS].filter(d => d.startsWith('2027')),
+    ['2027-01-26', '2027-03-10', '2027-03-22', '2027-03-26', '2027-04-14',
+      '2027-04-15', '2027-04-19', '2027-05-17', '2027-06-16', '2027-10-29']
+  );
+  for (const d of NSE_HOLIDAYS) {
+    const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
+    assert.ok(wd >= 1 && wd <= 5, `${d} falls on a weekend: check the date`);
+  }
+  const at = s => getMarketStatus(new Date(`${s}+05:30`));
+  assert.strictEqual(at('2027-01-26T11:00:00').open, false, 'Republic Day');
+  assert.strictEqual(at('2027-01-27T11:00:00').open, true, 'the day after');
+  // Bakri Id 2026 was observed on Thursday 28 May; NSE traded on the 27th
+  assert.strictEqual(at('2026-05-27T11:00:00').open, true);
+  assert.strictEqual(at('2026-05-28T11:00:00').open, false);
+});
